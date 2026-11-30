@@ -221,3 +221,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+.prompt_manager
+AGENTS.md
+task.md
+chat*
+# Локальные копии НПА (сканы PDF, ~2 МБ каждый). В публичный репозиторий не
+# входят: официальные оригиналы — publication.pravo.gov.ru, ссылки в
+# docs/variables.md, docs/formulas.md, docs/dictionaries.md.
+sources
+.DS_Store

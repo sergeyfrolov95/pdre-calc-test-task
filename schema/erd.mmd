@@ -1,0 +1,262 @@
+%% Калькулятор ПДРЕ — ER-диаграмма (PostgreSQL)
+%% Соответствует schema/schema.sql и docs/db.md (18 таблиц).
+%% Обозначения переменных — docs/variables.md, формулы — docs/formulas.md.
+
+erDiagram
+    app_user {
+        bigint id PK
+        varchar email UK
+        varchar role "park_employee|dict_admin|approver"
+        bigint oopt_id FK
+    }
+
+    npa_revision {
+        bigint id PK
+        varchar kind "pp1811|prikaz688|csv_set|related"
+        varchar act_number
+        integer revision_no
+        date effective_from
+        char checksum_sha256
+    }
+
+    formula_version {
+        bigint id PK
+        varchar code UK
+        bigint npa_1811_revision_id FK
+        bigint npa_688_revision_id FK
+        bigint dict_revision_id FK
+        varchar rounding_mode
+        varchar gp_rounding "FLOOR"
+        varchar cf_eco_mode
+        boolean cf_socec_in_product
+    }
+
+    dict_norm_an {
+        bigint id PK
+        bigint revision_id FK
+        smallint table_no "1|2|3"
+        integer item_no
+        text item_name
+        text zone_name
+        text forest_group
+        text soil_moisture
+        varchar age_group
+        varchar drainage
+        numeric an_m2 "An, м2/чел"
+    }
+
+    dict_zone_coef {
+        bigint id PK
+        bigint revision_id FK
+        varchar coef_kind "iz|is"
+        varchar oopt_category_code
+        varchar zone_code
+        varchar season
+        numeric value "Iz / Is"
+    }
+
+    oopt {
+        bigint id PK
+        varchar name UK
+        varchar category_code
+        date founded_on
+        boolean has_nearby_settlements
+        varchar settlement_distance_measure
+    }
+
+    oopt_zone {
+        bigint id PK
+        bigint oopt_id FK
+        varchar zone_code
+        text zone_name
+        numeric area_m2
+    }
+
+    evidence_document {
+        bigint id PK
+        bigint oopt_id FK
+        varchar doc_kind
+        varchar doc_number
+        date doc_date
+        text file_ref
+    }
+
+    tourist_object {
+        bigint id PK
+        bigint oopt_id FK
+        bigint zone_id FK
+        varchar object_kind "areal|linear"
+        varchar bcc_variant "V1..V4"
+        numeric area_m2 "A, м2"
+        bigint area_evidence_id FK
+        numeric access_hours_per_day "T, ч"
+        numeric avg_stay_hours "Td, ч"
+        numeric ts_hours "Ts, ч"
+        numeric group_size "GS, чел"
+        bigint an_norm_id FK
+        jsonb an_attrs
+    }
+
+    route_leg {
+        bigint id PK
+        bigint object_id FK
+        smallint leg_no
+        numeric length_km "DT_p, км"
+        numeric group_gap_km "DG_p, км"
+        numeric leg_duration_hours "Td_p, ч"
+        numeric speed_kmh "v_p, км/ч"
+        numeric stay_days "t_p, дней"
+    }
+
+    factor_measurement {
+        bigint id PK
+        bigint oopt_id FK
+        bigint object_id FK
+        varchar factor_code "lm1..lm14, tm*, n_permits"
+        smallint year
+        numeric value
+        varchar unit
+        bigint evidence_id FK
+    }
+
+    visitor_survey {
+        bigint id PK
+        bigint oopt_id FK
+        bigint object_id FK
+        smallint survey_year
+        integer visitors_total
+        integer tm9
+        integer lm9
+        integer tm10
+        integer lm10
+        integer tm11
+        integer lm11
+        integer tm12
+        integer lm12
+        bigint evidence_id FK
+    }
+
+    staff_snapshot {
+        bigint id PK
+        bigint oopt_id FK
+        date as_of_date
+        integer n_chfakt "N_ЧФАКТ"
+        integer n_chshtat "N_ЧШТАТ"
+        bigint evidence_id FK
+    }
+
+    infrastructure_object {
+        bigint id PK
+        bigint oopt_id FK
+        varchar kind "real|plan"
+        varchar source_kind
+        smallint planned_year
+        bigint evidence_id FK
+    }
+
+    calculation {
+        bigint id PK
+        bigint oopt_id FK
+        bigint formula_version_id FK
+        bigint dict_revision_id FK
+        smallint period_year
+        varchar season
+        varchar time_unit
+        numeric t_days "t, дней"
+        integer version_no
+        bigint supersedes_id FK
+        varchar status "draft|on_approval|approved"
+        numeric mp_ch "МР_Ч"
+        numeric mp_i "МР_И"
+        numeric mc "MC"
+        integer rcc_oopt "RCC_ООПТ"
+        jsonb input_snapshot
+        bigint approved_by FK
+        bigint created_by FK
+    }
+
+    calculation_object {
+        bigint id PK
+        bigint calculation_id FK
+        bigint object_id FK
+        varchar bcc_variant
+        integer bcc "BCC_q"
+        integer pcc "PCC_q"
+        integer rcc "RCC_q"
+        numeric an_m2 "An"
+        numeric iz_share "Iz"
+        numeric is_share "Is"
+        numeric au "Au, м2/чел"
+        numeric rf "Rf"
+        integer gp_min "g_p min"
+        numeric cf_eco
+        numeric cf_soc_group
+        numeric cf_soc_contacts
+        numeric cf_socec
+        numeric cf_product
+        boolean is_closed_zone
+    }
+
+    calculation_leg {
+        bigint id PK
+        bigint calculation_object_id FK
+        smallint leg_no
+        numeric dt_km "DT_p"
+        numeric dg_km "DG_p"
+        numeric td_h "Td_p"
+        numeric ts_hours "Ts"
+        numeric v_kmh "v_p"
+        numeric stay_days "t_p"
+        integer g_p "floor по П п.16"
+    }
+
+    audit_log {
+        bigint id PK
+        varchar table_name
+        text record_pk
+        varchar action
+        bigint actor_id FK
+        jsonb before
+        jsonb after
+    }
+
+    oopt ||--o{ oopt_zone : "функциональные зоны"
+    oopt ||--o{ app_user : "сотрудники парка"
+    oopt ||--o{ evidence_document : "документы-подтверждения"
+    oopt ||--o{ factor_measurement : "Lm/Tm по ООПТ"
+    oopt ||--o{ visitor_survey : "опросы"
+    oopt ||--o{ staff_snapshot : "штат на 31.12"
+    oopt ||--o{ infrastructure_object : "N_real / N_plan"
+    oopt ||--o{ calculation : "история расчётов"
+
+    %% tourist_object.zone_id + oopt_id — составной FK на oopt_zone (id, oopt_id):
+    %% зона обязана принадлежать тому же ООПТ, что и объект.
+    oopt_zone ||--o{ tourist_object : "объект в зоне"
+    oopt ||--o{ tourist_object : "объекты парка"
+
+    evidence_document ||--o{ tourist_object : "подтверждает A (G-14)"
+    evidence_document ||--o{ factor_measurement : "источник значения"
+    evidence_document ||--o{ visitor_survey : "отчёт об опросе"
+    evidence_document ||--o{ staff_snapshot : "табель / штатное расписание"
+    evidence_document ||--o{ infrastructure_object : "акт инвентаризации"
+
+    tourist_object ||--o{ route_leg : "однодневные участки p"
+    tourist_object ||--o{ factor_measurement : "фактор по объекту"
+    tourist_object ||--o{ visitor_survey : "опрос по объекту"
+    tourist_object ||--o{ calculation_object : "объект в расчёте m"
+
+    dict_norm_an ||--o{ tourist_object : "выбранная норма An"
+    npa_revision ||--o{ dict_norm_an : "версия набора"
+    npa_revision ||--o{ dict_zone_coef : "версия набора"
+    npa_revision ||--o{ calculation : "снимок редакции"
+    npa_revision ||--o{ formula_version : "редакции 1811 / 688 / CSV"
+
+    formula_version ||--o{ calculation : "версия цепочки"
+
+    calculation ||--o{ calculation_object : "результат по объекту"
+    calculation ||--o{ calculation : "supersedes: новая версия"
+    calculation_object ||--o{ calculation_leg : "g_p по участкам"
+
+    app_user ||--o{ calculation : "создал / утвердил"
+    app_user ||--o{ evidence_document : "загрузил документ"
+    app_user ||--o{ audit_log : "автор изменения"
